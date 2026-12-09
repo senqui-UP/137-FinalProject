@@ -1,31 +1,27 @@
-"""Central TCP server: one thread per connection, one game at a time."""
+"""TCP matchmaking: one thread per connection, one independent Game per pair."""
 import argparse
 import socket
 import threading
 import sys
 from pathlib import Path
+from uuid import uuid4
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from shared.protocol import send_json, receive_json_messages
-from game_logic import Game
+from game_logic import Game, PHASE_WAITING
+
+
+class Match:
+    def __init__(self):
+        self.id = uuid4().hex[:8]
+        self.game = Game()
+        self.clients = {}
 
 
 class GameServer:
     def __init__(self):
-        self.game = Game()
-        self.clients = {}
-        # Serialize state changes AND delivery so events cannot arrive out of order.
+        self.matches = {}
         self.lock = threading.Lock()
-
-    def send_events(self, events):
-        for nickname, message in events:
-            client = self.clients.get(nickname)
-            if client is not None:
-                try:
-                    send_json(client, message)
-                except OSError:
-                    # Wake its handler, which performs disconnect cleanup.
-                    self.close(client)
 
     @staticmethod
     def close(client):
@@ -35,17 +31,26 @@ class GameServer:
             pass
         client.close()
 
-    def finish_if_over(self):
-        if self.game.is_over():
-            for client in self.clients.values():
+    def send_events(self, match, events):
+        for nickname, message in events:
+            client = match.clients.get(nickname)
+            if client is not None:
+                try:
+                    send_json(client, {**message, 'match_id': match.id})
+                except OSError:
+                    self.close(client)
+
+    def cleanup(self, match):
+        if match.game.is_over() or not match.clients:
+            for client in match.clients.values():
                 self.close(client)
-            self.clients.clear()
-            self.game = Game()
+            match.clients.clear()
+            self.matches.pop(match.id, None)
 
     def handle_client(self, client, address):
+        match = None
         nickname = None
         try:
-            # Limit how long an unregistered connection can occupy a thread.
             client.settimeout(15)
             messages = receive_json_messages(client)
             registration = next(messages, None)
@@ -58,36 +63,40 @@ class GameServer:
             name = name.strip()
             client.settimeout(None)
             with self.lock:
-                ok, reason, events = self.game.add_player(name)
+                match = next((m for m in self.matches.values()
+                              if m.game.phase == PHASE_WAITING and name not in m.clients), None)
+                if match is None:
+                    match = Match()
+                    self.matches[match.id] = match
+                ok, reason, events = match.game.add_player(name)
                 if not ok:
                     send_json(client, {'type': 'error', 'message': reason})
                     return
                 nickname = name
-                self.clients[name] = client
-                print(f'{name} joined from {address}', flush=True)
-                self.send_events(events)
+                match.clients[name] = client
+                print(f'[{match.id}] {name} joined from {address}; active lobbies/matches: {len(self.matches)}', flush=True)
+                self.send_events(match, events)
             for message in messages:
                 with self.lock:
-                    # Ignore old handlers after the game has reset.
-                    if self.clients.get(nickname) is not client:
+                    if match.clients.get(nickname) is not client:
                         break
-                    self.send_events(self.game.handle_message(nickname, message))
-                    self.finish_if_over()
+                    self.send_events(match, match.game.handle_message(nickname, message))
+                    self.cleanup(match)
         except (OSError, ValueError) as exc:
             print(f'Connection ended: {address}: {exc}', flush=True)
         finally:
             with self.lock:
-                if nickname is not None and self.clients.get(nickname) is client:
-                    del self.clients[nickname]
-                    self.send_events(self.game.remove_player(nickname))
-                    self.finish_if_over()
+                if match is not None and nickname is not None and match.clients.get(nickname) is client:
+                    del match.clients[nickname]
+                    self.send_events(match, match.game.remove_player(nickname))
+                    self.cleanup(match)
             self.close(client)
 
     def serve(self, host, port):
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
             listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             listener.bind((host, port))
-            listener.listen(8)
+            listener.listen(64)
             print(f'TCP server listening on {host}:{port}', flush=True)
             try:
                 while True:

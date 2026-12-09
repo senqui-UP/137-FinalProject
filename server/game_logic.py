@@ -12,10 +12,10 @@ MAX_NUMBER = 100                    # Highest secret number allowed
 MAX_ANSWER_LENGTH = 200             # Longest written answer allowed
 MAX_PLAYERS = 2                     # This is strictly a two-player game
 
-HINT_START_ROUND = 4                # Hot/cold hints begin on this round (try 6 for a harder game)
-HOT_LIMIT = 5                       # Guess is within 5 of the real number  -> "hot"
-WARM_LIMIT = 15                     # Within 15                              -> "warm"
-COLD_LIMIT = 30                     # Within 30                              -> "cold", otherwise "freezing"
+HINT_START_ROUND = 1                # Hot/cold hints begin on this round (try 6 for a harder game)
+HOT_LIMIT = 10                       # Guess is within 10 of the real number  -> "hot"
+WARM_LIMIT = 25                     # Within 25                              -> "warm"
+COLD_LIMIT = 50                     # Within 50                              -> "cold", otherwise "freezing"
 
 
 # =====================================================================
@@ -351,8 +351,9 @@ class Game:
 
             text = f"Nobody got it. You guessed {my_guess if my_guess is not None else 'nothing (skipped)'}; " \
                    f"{opponent} guessed {their_guess if their_guess is not None else 'nothing (skipped)'}."
+            direction = None if my_guess is None or hint is None else ("higher" if my_guess < self.numbers[opponent] else "lower")
             if hint:
-                text += f" Your guess was {hint.upper()}."
+                text += f" Your guess was {hint.upper()}. Try {direction}."
 
             events.append((player, {
                 "type": "round_result",
@@ -360,6 +361,10 @@ class Game:
                 "your_guess": my_guess,
                 "opponent_guess": their_guess,
                 "hint": hint,
+                "direction": direction,
+                "question": self.questions[self.round_number - 1],
+                "your_answer": self.answers.get(player),
+                "opponent_answer": self.answers.get(opponent),
                 "message": text
             }))
 
@@ -395,6 +400,9 @@ class Game:
             "your_guess": self.guesses.get(nickname),
             "opponent_guess": self.guesses.get(opponent),
             "rounds_played": self.round_number,
+            "question": self.questions[self.round_number - 1] if self.round_number else None,
+            "your_answer": self.answers.get(nickname),
+            "opponent_answer": self.answers.get(opponent) if len(self.answers) == 2 else None,
             "message": f"{text}\nYour number: {self.numbers.get(nickname)} | "
                        f"{opponent}'s number: {self.numbers.get(opponent)}"
         }
