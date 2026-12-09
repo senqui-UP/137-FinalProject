@@ -1,7 +1,7 @@
 import random                       # Shuffles the questions
 import threading                    # Lock, because each client runs in its own server thread
 
-from server.questions import QUESTIONS     # The question bank
+from questions import QUESTIONS     # The question bank
 
 
 # =====================================================================
