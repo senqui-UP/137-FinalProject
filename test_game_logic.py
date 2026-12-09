@@ -1,7 +1,7 @@
 # Run with:  python test_game_logic.py
 # If everything is fine it prints "All tests passed."
 
-from game_logic import Game, parse_number, parse_answer, hint_for
+from server.game_logic import Game, parse_number, parse_answer, hint_for
 
 
 # ---------- helpers ----------
