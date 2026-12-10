@@ -3,17 +3,16 @@ import threading                    # Lock, because each client runs in its own 
 
 from questions import QUESTIONS     # The question bank
 
-
 # =====================================================================
-# GAME SETTINGS (change these to tweak the game, no other code needed)
+# GAME SETTINGS (for easier customization)
 # =====================================================================
 MIN_NUMBER = 0                      # Lowest secret number allowed
 MAX_NUMBER = 100                    # Highest secret number allowed
 MAX_ANSWER_LENGTH = 200             # Longest written answer allowed
 MAX_PLAYERS = 2                     # This is strictly a two-player game
 
-HINT_START_ROUND = 1                # Hot/cold hints begin on this round (try 6 for a harder game)
-HOT_LIMIT = 10                       # Guess is within 10 of the real number  -> "hot"
+HINT_START_ROUND = 4                # Hot/cold hints begin on this round (default: 4, so the first three rounds have no hints)
+HOT_LIMIT = 10                       # Guess is within 10 of the real number -> "hot"
 WARM_LIMIT = 25                     # Within 25                              -> "warm"
 COLD_LIMIT = 50                     # Within 50                              -> "cold", otherwise "freezing"
 

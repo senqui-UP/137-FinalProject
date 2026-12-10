@@ -1,8 +1,13 @@
 # Run with:  python test_game_logic.py
 # If everything is fine it prints "All tests passed."
 
-from server.game_logic import Game, parse_number, parse_answer, hint_for
+import sys
+from pathlib import Path
 
+server_directory = Path(__file__).resolve().parent / "server"
+sys.path.insert(0, str(server_directory))
+
+from game_logic import Game, parse_number, parse_answer, hint_for  # type: ignore[import-not-found]
 
 # ---------- helpers ----------
 def new_game(questions=None):
@@ -169,24 +174,35 @@ def test_invalid_guess_does_not_advance():
 
 
 # ---------- hints ----------
+# ---------- hints ----------
 def test_hints_start_on_round_4():
     game = new_game()
     for round_number in (1, 2, 3):
         events = play_round(game, 0, 0)
         assert by_player(events, "Alice")[0]["hint"] is None, round_number
-    events = play_round(game, 0, 100)                       # round 4
-    assert by_player(events, "Alice")[0]["hint"] == "cold"      # |0 - Bob's 20| = 20 -> cold
+
+    events = play_round(game, 0, 100)                           # round 4
+    assert by_player(events, "Alice")[0]["hint"] == "warm"      # |0 - Bob's 20| = 20 -> warm
     assert by_player(events, "Bob")[0]["hint"] == "freezing"    # |100 - Alice's 10| = 90 -> freezing
-    events = play_round(game, None, 12)                     # round 5: a skipped guess gets no hint
+
+    events = play_round(game, None, 12)                         # round 5: a skipped guess gets no hint
     assert by_player(events, "Alice")[0]["hint"] is None
     assert by_player(events, "Bob")[0]["hint"] == "hot"         # |12 - 10| = 2 -> hot
 
+    events = play_round(game, 60, 50)                           # round 6: cold for both
+    assert by_player(events, "Alice")[0]["hint"] == "cold"      # |60 - Bob's 20| = 40 -> cold
+    assert by_player(events, "Bob")[0]["hint"] == "cold"        # |50 - Alice's 10| = 40 -> cold
+
 
 def test_hint_levels():
-    assert hint_for(22, 20) == "hot"
-    assert hint_for(30, 20) == "warm"
-    assert hint_for(0, 20) == "cold"
-    assert hint_for(100, 20) == "freezing"
+    assert hint_for(22, 20) == "hot"        # distance 2
+    assert hint_for(30, 20) == "hot"        # distance 10, edge of hot
+    assert hint_for(31, 20) == "warm"       # distance 11
+    assert hint_for(45, 20) == "warm"       # distance 25, edge of warm
+    assert hint_for(46, 20) == "cold"       # distance 26
+    assert hint_for(70, 20) == "cold"       # distance 50, edge of cold
+    assert hint_for(71, 20) == "freezing"   # distance 51
+    assert hint_for(100, 20) == "freezing"  # distance 80
 
 
 # ---------- running out of questions ----------
