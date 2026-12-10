@@ -1,18 +1,16 @@
-"""Newline-delimited JSON over TCP. Shared by server and client."""
 import json
 
 MAX_FRAME = 16384
 
-
+# This module provides utility functions for sending and receiving JSON messages over sockets, with size limits and validation.
 def send_json(sock, message):
     data = json.dumps(message, ensure_ascii=False).encode('utf-8') + b'\n'
     if len(data) > MAX_FRAME:
         raise ValueError('Message too large')
     sock.sendall(data)
 
-
+# This function receives JSON messages from a socket, yielding each complete message as a dictionary. It handles buffering and ensures that messages do not exceed the maximum frame size.
 def receive_json_messages(sock):
-    """Yield complete messages, even when recv splits or combines frames."""
     buffer = bytearray()
     while True:
         chunk = sock.recv(4096)
